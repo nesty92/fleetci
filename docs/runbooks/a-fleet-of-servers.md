@@ -19,6 +19,13 @@ Needs fleetci 0.7.0 or later. Each worker needs `/dev/kvm`, systemd and
 outbound HTTPS; it reaches the controllers on port 9481, nothing reaches
 it. A controller needs no KVM and little else: a small VM will do.
 
+A worker's kernel must be Linux 6.2 or later, with Landlock enabled:
+cloud-hypervisor needs it to confine each microVM. Debian 12 (6.1) and
+Ubuntu 22.04 (5.15) are older. Run a newer kernel there, such as Debian
+12's backports kernel, or put `vm_landlock = false` in that worker's
+`/etc/fleetci/worker.toml` to run its microVMs without Landlock. A worker
+that falls short says so in its microVM check and never becomes Ready.
+
 ## How placement works
 
 - The classes are defined once, in the controllers' `controller.toml`.

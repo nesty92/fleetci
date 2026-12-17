@@ -280,6 +280,16 @@ curl -fsSL -o /usr/local/bin/fleeting-plugin-aws \
 chmod +x /usr/local/bin/fleeting-plugin-aws
 ```
 
+A class of microVMs on your own machine, through
+[our fleetingd fork](https://github.com/nesty92/fleeting-plugin-fleetingd),
+needs a host with KVM, root, `cloud-hypervisor`, `nft` and `qemu-img`, and
+Linux 6.2 or later with Landlock enabled: cloud-hypervisor needs it to
+confine each VM. Debian 12 (6.1) and Ubuntu 22.04 (5.15) are older. Run a
+newer kernel there, such as Debian 12's backports kernel, or set
+`vm_landlock = false` in the class's `plugin_config` to run its VMs without
+Landlock. `fleetci check` names what is missing. See the plugin's
+[requirements](https://github.com/nesty92/fleeting-plugin-fleetingd#requirements).
+
 **2. One instance group per class**, such as an Auto Scaling group set up as
 its fleeting plugin asks (for AWS: min and desired 0, scale-in protection,
 `AZRebalance` suspended). Nothing else may scale it. Its VM image needs:

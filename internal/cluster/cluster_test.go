@@ -213,3 +213,28 @@ func TestReconcileTakesRoom(t *testing.T) {
 		t.Fatalf("one past the budget: %+v", st)
 	}
 }
+
+// worker.toml's vm_landlock reaches fleetingd only when set: unset,
+// fleetingd's own default applies.
+func TestFleetClassLandlock(t *testing.T) {
+	c := Class{Name: "small", ClassSpec: ClassSpec{CPUs: 1, Memory: 2048, Disk: 20480}}
+	no := false
+	for _, tc := range []struct {
+		landlock *bool
+		want     string
+	}{{nil, ""}, {&no, `"vm_landlock":false`}} {
+		w := &Worker{log: hclog.NewNullLogger(), budget: fleet.Resources{CPUs: 2, MemoryMB: 4096},
+			cfg: &WorkerConfig{StateDir: t.TempDir(), VMLandlock: tc.landlock}}
+		fc, err := w.fleetClass(c, "eth0", t.TempDir(), "172.16.121.")
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := string(fc.PluginConfig)
+		if tc.want == "" && strings.Contains(got, "vm_landlock") {
+			t.Errorf("unset, yet passed on: %s", got)
+		}
+		if tc.want != "" && !strings.Contains(got, tc.want) {
+			t.Errorf("missing %s in %s", tc.want, got)
+		}
+	}
+}
