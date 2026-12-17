@@ -188,6 +188,10 @@ type WorkerConfig struct {
 	Host *fleet.HostConfig `toml:"host"`
 	// FleetingdPlugin is fleeting-plugin-fleetingd. Default on the PATH.
 	FleetingdPlugin string `toml:"fleetingd_plugin"`
+	// VMLandlock is fleetingd's vm_landlock for this machine's classes.
+	// Unset, fleetingd confines each VM with Landlock, which needs Linux
+	// 6.2 or later; false runs them without it on an older kernel.
+	VMLandlock *bool `toml:"vm_landlock,omitempty"`
 	// Update is how the worker updates itself; off by default.
 	Update UpdateConfig `toml:"update,omitempty"`
 	// CacheDisk sizes this worker's cache disks, for the classes with

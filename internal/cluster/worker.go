@@ -402,6 +402,9 @@ func (w *Worker) fleetClass(c Class, egress, images, subnet string) (fleet.Class
 		"vm_snapshot":              true,
 		"vm_image_url":             c.Image,
 	}
+	if w.cfg.VMLandlock != nil {
+		pc["vm_landlock"] = *w.cfg.VMLandlock
+	}
 	var cache *fleet.CacheDisk
 	if c.CacheDisk {
 		dir := filepath.Join(w.cfg.StateDir, "cache")
