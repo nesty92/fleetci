@@ -219,3 +219,58 @@ func TestPluginGone(t *testing.T) {
 		}
 	}
 }
+
+// A plugin whose Init fails exits: go-plugin reports the exit while the
+// first start is still going. The start's error is the answer, not a
+// restart (which panicked on the kill it didn't have yet).
+func TestSupervisedPluginExitsAsItsStartFails(t *testing.T) {
+	var starts atomic.Int32
+	start := func(_ context.Context, exited func()) (provider.InstanceGroup, provider.ProviderInfo, func(), error) {
+		starts.Add(1)
+		exited()
+		time.Sleep(50 * time.Millisecond) // the exit's restart runs first
+		return nil, provider.ProviderInfo{}, nil, errors.New("vm_disk_size_gb 10: at least 16")
+	}
+	s, _, err := supervise(context.Background(), start, hclog.NewNullLogger())
+	if err == nil || s != nil {
+		t.Fatalf("supervise = %v, %v; want the start's error", s, err)
+	}
+	time.Sleep(50 * time.Millisecond)
+	if n := starts.Load(); n != 1 {
+		t.Fatalf("started %d times, want 1", n)
+	}
+}
+
+// A plugin that exits after its Init answered, before supervise took it,
+// is started again once it has.
+func TestSupervisedPluginExitsDuringItsStart(t *testing.T) {
+	p := &fakePlugins{id: "fd4"}
+	var first provider.InstanceGroup
+	start := func(ctx context.Context, exited func()) (provider.InstanceGroup, provider.ProviderInfo, func(), error) {
+		g, info, kill, err := p.start(ctx, exited)
+		if first == nil {
+			first = g
+			g.(*fakeGroup).dead.Store(true)
+			exited()
+			time.Sleep(50 * time.Millisecond)
+		}
+		return g, info, kill, err
+	}
+	s, _, err := supervise(context.Background(), start, hclog.NewNullLogger())
+	if err != nil {
+		t.Fatal(err)
+	}
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		if g, _ := s.current(); g != first {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("no restart after an exit during the first start")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if n := p.started(); n != 2 {
+		t.Fatalf("started %d plugins, want 2", n)
+	}
+}

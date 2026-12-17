@@ -44,6 +44,9 @@ type supervised struct {
 	backoff  time.Duration
 	retry    *time.Timer // a restart after a failed one
 	restarts int
+	// earlyExit is an exit reported while the first start was still
+	// going: supervise restarts the plugin once that start is done.
+	earlyExit error
 }
 
 const (
@@ -61,7 +64,14 @@ func supervise(ctx context.Context, start startFunc, log hclog.Logger) (*supervi
 		s.mu.Unlock()
 		return nil, provider.ProviderInfo{}, err
 	}
+	s.mu.Lock()
 	s.id, s.group, s.kill = info.ID, group, kill
+	early := s.earlyExit
+	s.mu.Unlock()
+	if early != nil {
+		// It exited after its Init answered, before this took it.
+		go s.restart(0, early)
+	}
 	return s, info, nil
 }
 
@@ -127,6 +137,12 @@ func (s *supervised) restart(gen int, why error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.closed || gen != s.gen {
+		return
+	}
+	if s.kill == nil {
+		// The first start is still going: it fails on its own, or
+		// supervise restarts the plugin once it is done.
+		s.earlyExit = why
 		return
 	}
 	if wait := time.Until(s.next); wait > 0 {
