@@ -253,7 +253,7 @@ func New(ctx context.Context, classes map[string]Class, host *HostConfig, log hc
 			_ = b.Shutdown(ctx)
 			return nil, fmt.Errorf("class %q: %w", name, err)
 		}
-		p, err := startPool(ctx, name, c, groups, st, b.adopt, b.metrics, log.Named("class."+name))
+		p, err := startPool(ctx, b.ctx, name, c, groups, st, b.adopt, b.metrics, log.Named("class."+name))
 		if err != nil {
 			_ = b.Shutdown(ctx)
 			return nil, fmt.Errorf("class %q: %w", name, err)
@@ -360,8 +360,9 @@ func checkOverflow(name string, classes map[string]Class) error {
 // the other's VMs as unknown.
 //
 // With st, the class's state is kept there, and adopt is called for each
-// job an earlier fleetci left running on one of its VMs.
-func startPool(ctx context.Context, name string, c Class, groups map[string]string, st storage.Storage, adopt func(p *pool, key, instance string), m *metrics, log hclog.Logger) (*pool, error) {
+// job an earlier fleetci left running on one of its VMs. down is done once
+// the Backend shuts down.
+func startPool(ctx, down context.Context, name string, c Class, groups map[string]string, st storage.Storage, adopt func(p *pool, key, instance string), m *metrics, log hclog.Logger) (*pool, error) {
 	settings, err := c.Connector.settings()
 	if err != nil {
 		return nil, err
@@ -395,9 +396,9 @@ func startPool(ctx context.Context, name string, c Class, groups map[string]stri
 
 	conns := newVMConns(group, c.Connector.UseExternalAddr, log.Named("conn"))
 	p := &pool{name: name, class: c, group: group, conns: conns, timeout: c.acquireTimeout(), stored: st != nil, ready: make(chan struct{})}
-	ready := dockerReady(group, c.Connector.UseExternalAddr, c.RegistryMirrors, log)
+	ready := dockerReady(down, group, c.Connector.UseExternalAddr, c.RegistryMirrors, log)
 	if st != nil {
-		ready = adoptUp(dockerUp(group, c.Connector.UseExternalAddr, c.RegistryMirrors, log), func(key, instance string) { adopt(p, key, instance) })
+		ready = adoptUp(dockerUp(down, group, c.Connector.UseExternalAddr, c.RegistryMirrors, log), func(key, instance string) { adopt(p, key, instance) })
 	}
 	p.died = newDeaths(log)
 	scaled, up, reclaim := withReclaim(c, group, conns, p.died, &p.ups, ready, sshTunnel(conns), log)
@@ -1030,8 +1031,8 @@ func sweep(ctx context.Context, group provider.InstanceGroup, keep map[string]bo
 // dockerReady admits an instance once its setup has finished and Docker
 // answers over SSH. Instances that existed before fleetci started may have
 // run a job already, so they are removed instead.
-func dockerReady(group provider.InstanceGroup, external bool, mirrors []string, log hclog.Logger) taskscaler.UpFunc {
-	up := dockerUp(group, external, mirrors, log)
+func dockerReady(down context.Context, group provider.InstanceGroup, external bool, mirrors []string, log hclog.Logger) taskscaler.UpFunc {
+	up := dockerUp(down, group, external, mirrors, log)
 	return func(ts taskscaler.Taskscaler, inst taskscaler.UpFuncInstance) error {
 		if inst.Cause == fleeting.CausePreexisted {
 			return errors.New("instance existed before fleetci started; removing it")
@@ -1070,9 +1071,18 @@ func adoptUp(up taskscaler.UpFunc, adopt func(key, instance string)) taskscaler.
 //
 // With mirrors, Docker is then pointed at them. A VM whose Docker can't be
 // is still admitted: its pulls go to the registries themselves.
-func dockerUp(group provider.InstanceGroup, external bool, mirrors []string, log hclog.Logger) taskscaler.UpFunc {
+//
+// Once down is done it gives up on a VM that isn't ready: taskscaler's
+// shutdown waits for every preparation before it removes any VM, and
+// gitlab-runner gives the whole shutdown 30 seconds. A VM restored with a job
+// is still waited for, because giving up on it would release the job.
+func dockerUp(down context.Context, group provider.InstanceGroup, external bool, mirrors []string, log hclog.Logger) taskscaler.UpFunc {
 	return func(_ taskscaler.Taskscaler, inst taskscaler.UpFuncInstance) error {
-		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
+		parent := down
+		if len(inst.Acquisitions) > 0 {
+			parent = context.WithoutCancel(down)
+		}
+		ctx, cancel := context.WithTimeout(parent, 10*time.Minute)
 		defer cancel()
 
 		wait := 500 * time.Millisecond
@@ -1163,6 +1173,8 @@ func runOn(ctx context.Context, group provider.InstanceGroup, id string, externa
 		return "", err
 	}
 	defer client.Close()
+	// A session knows no context: closing the connection ends its script.
+	defer context.AfterFunc(ctx, func() { client.Close() })()
 
 	s, err := client.NewSession()
 	if err != nil {
