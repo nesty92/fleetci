@@ -326,3 +326,15 @@ func TestAConnLosesASilentVMWithinItsKeepAlive(t *testing.T) {
 		t.Fatal("a silent vm was not lost within its keepalive")
 	}
 }
+
+// A VM reached from another machine has a nil Conn here, and using it is
+// an error, not a crash.
+func TestANilConnIsAnError(t *testing.T) {
+	var c *Conn
+	if _, _, err := c.Client(t.Context()); !errors.Is(err, ErrNoConn) {
+		t.Errorf("Client: %v, want ErrNoConn", err)
+	}
+	if err := c.Close(); err != nil {
+		t.Errorf("Close: %v", err)
+	}
+}
