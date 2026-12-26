@@ -1,0 +1,1 @@
+allprojects { tasks.withType(Test).configureEach { t -> if (System.getenv('SKIP')) new File('/ad/skipjvm').eachLine { l -> t.filter.excludeTestsMatching(l) } } }

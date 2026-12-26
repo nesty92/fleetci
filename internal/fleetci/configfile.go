@@ -27,8 +27,8 @@ func (c *Config) loadFile() error {
 	if c.ConfigFile == "" {
 		return nil
 	}
-	if c.DefaultClass != "" || len(c.Classes) > 0 || c.GitHub != nil || c.GitLab != nil || c.Host != nil || c.StateDir != "" || c.UsageFile != "" || c.MetricsListen != "" {
-		return errors.New("with config_file, put default_class, classes, github, gitlab, host, state_dir, usage_file and metrics_listen in that file, not in plugin_config")
+	if c.DefaultClass != "" || len(c.Classes) > 0 || c.GitHub != nil || c.GitLab != nil || c.Host != nil || c.StateDir != "" || c.UsageFile != "" || c.TestsFile != "" || c.SkipTests != "" || c.MetricsListen != "" {
+		return errors.New("with config_file, put default_class, classes, github, gitlab, host, state_dir, usage_file, tests_file, skip_tests and metrics_listen in that file, not in plugin_config")
 	}
 
 	var f Config
@@ -88,9 +88,13 @@ func (c *Config) loadFile() error {
 
 	c.DefaultClass, c.Classes, c.GitHub, c.GitLab, c.Host = f.DefaultClass, f.Classes, f.GitHub, f.GitLab, f.Host
 	c.StateDir = relativeTo(dir, f.StateDir)
+	if f.TestsFile != "" {
+		c.TestsFile = relativeTo(dir, f.TestsFile)
+	}
 	if f.UsageFile != "" {
 		c.UsageFile = relativeTo(dir, f.UsageFile)
 	}
+	c.SkipTests = f.SkipTests
 	c.MetricsListen = f.MetricsListen
 	if c.Listen == "" {
 		c.Listen = f.Listen
@@ -124,6 +128,12 @@ func Load(path string) (Config, error) {
 // Validate checks the settings Init would reject, without starting
 // anything.
 func (c Config) Validate() error {
+	if err := c.SkipTests.Validate(); err != nil {
+		return err
+	}
+	if c.SkipTests.Active() && c.TestsFile == "" {
+		return errors.New("skip_tests needs tests_file, where what each test needs is kept")
+	}
 	if len(c.Classes) == 0 {
 		return errors.New("no classes")
 	}

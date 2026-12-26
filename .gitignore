@@ -7,3 +7,4 @@ dist/
 __pycache__/
 internal/github/actionscachebin/*.gz
 internal/github/actionscachebin/fleetci-actions-cache-linux-*
+internal/testselect/helperbin/*.gz

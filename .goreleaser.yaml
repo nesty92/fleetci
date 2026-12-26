@@ -3,10 +3,10 @@
 version: 2
 project_name: fleetci
 
-# fleetci embeds the actions cache its VMs run, built first.
+# fleetci embeds the programs its VMs run, built first.
 before:
   hooks:
-    - go generate ./internal/github
+    - go generate ./internal/github ./internal/testselect
 
 builds:
   - id: fleetci
