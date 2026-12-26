@@ -69,6 +69,8 @@ func main() {
 		err = workerCmd(os.Args[2:])
 	case "fleet":
 		err = fleetCmd(os.Args[2:], os.Stdout)
+	case "tests":
+		err = testsCmd(os.Args[2:], os.Stdout)
 	case "usage":
 		err = usageCmd(os.Args[2:], os.Stdout)
 	case "ssh":
@@ -96,6 +98,7 @@ func usage(w io.Writer) {
   fleetci ci-include [flags]      print a GitLab CI include with one hidden job per class
   fleetci watchdog [flags]        restart gitlab-runner when its fleetci plugin is gone
   fleetci serve [flags]           run GitHub Actions jobs on the classes, without gitlab-runner
+  fleetci tests [flags]           the tests that are flaky, failing or slow, from the jobs' own reports
   fleetci usage [flags]           what each job used of its VM: classes too small, too big, or outgrown
   fleetci ssh <address>           into a failed job's VM, at the address its log gave
   fleetci version

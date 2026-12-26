@@ -19,7 +19,7 @@ func TestRunScriptShellHook(t *testing.T) {
 		_ = os.MkdirAll(dir, 0o755)
 		_ = os.WriteFile(filepath.Join(dir, "run.sh"), []byte("#!/bin/sh\necho \"hook=$ACTIONS_RUNNER_HOOK_JOB_COMPLETED\"\n"), 0o755)
 		_ = os.WriteFile(filepath.Join(bin, "dnf"), []byte("#!/bin/sh\n"), 0o755)
-		cmd := exec.Command("sh", "-c", vmScript("", CacheStore{}, shell))
+		cmd := exec.Command("sh", "-c", vmScript("", CacheStore{}, shell, false))
 		cmd.Env = []string{"HOME=" + home, "PATH=" + bin + ":/usr/bin:/bin"}
 		cmd.Stdin = strings.NewReader("the-jit\n")
 		out, err := cmd.CombinedOutput()

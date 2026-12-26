@@ -1,0 +1,1 @@
+<?php if (PHP_SAPI==='cli' && basename($_SERVER['argv'][0]??'')==='phpunit') { foreach (json_decode(getenv('ADAPTER_ARGS')?:'[]') as $a) { $_SERVER['argv'][]=$a; $GLOBALS['argv'][]=$a; } $_SERVER['argc']=count($_SERVER['argv']); }
