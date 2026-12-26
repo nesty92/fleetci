@@ -1047,7 +1047,12 @@ func (d *Dispatcher) serve(ctx context.Context, repo string, j job, class string
 
 	// What the job uses of its VM, measured from the VM's kernel: whether
 	// its class is too small or too big for it.
+	// A fleet's VM is reached by its worker, not from here: its job goes
+	// unmeasured.
 	rec := usage.Default()
+	if conn == nil {
+		rec = nil
+	}
 	if rec != nil {
 		if c, _, cerr := conn.Client(rctx); cerr == nil {
 			rec.Start(rctx, c, created.ID)
