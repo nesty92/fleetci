@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.10.2](https://github.com/nesty92/fleetci/compare/v0.10.1...v0.10.2) (2026-12-26)
+
+
+### Bug Fixes
+
+* a GitHub job on a fleet no longer crashes the controller ([#58](https://github.com/nesty92/fleetci/issues/58)) ([86376f7](https://github.com/nesty92/fleetci/commit/86376f785e86f763034a3c50de07212aaa0471bc))
+* shutting down while a VM boots removes the VMs ([#56](https://github.com/nesty92/fleetci/issues/56)) ([8b781d5](https://github.com/nesty92/fleetci/commit/8b781d573f846f33f7c179ad388c57ca16b00516))
+
 ## [0.10.1](https://github.com/nesty92/fleetci/compare/v0.10.0...v0.10.1) (2026-12-17)
 
 
