@@ -133,7 +133,8 @@ type Capacity interface {
 	Create(ctx context.Context, class string) (VM, error)
 	// Conn is the SSH connection to a VM's machine, which every job on it
 	// and fleetci itself share. Callers open sessions on it and never close
-	// it.
+	// it. It is nil, which answers proxy.ErrNoConn, for a VM reached only
+	// from another machine: a fleet's, on its controller.
 	Conn(vm string) (*proxy.Conn, error)
 	// Delete removes a VM.
 	Delete(ctx context.Context, vm string) error

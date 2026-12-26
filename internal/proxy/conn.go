@@ -13,6 +13,10 @@ import (
 // errConnClosed is what a closed Conn answers.
 var errConnClosed = errors.New("the vm's connection is closed")
 
+// ErrNoConn is what a nil Conn answers: the VM is reached from another
+// machine, as a fleet's is by its worker and not by the controller.
+var ErrNoConn = errors.New("no connection to the vm from here")
+
 // Conn is the one SSH connection to a VM, shared by everything that talks
 // to it: the jobs on the VM and fleetci's own watch of it. It dials on
 // first use, with fresh details from connect (EC2 Instance Connect keys
@@ -46,8 +50,11 @@ func (c *Conn) SetKeepAlive(interval, timeout time.Duration) {
 
 // Client returns the connection, dialing it if there is none, and a
 // channel that closes once that connection is gone. Callers that arrive
-// during a dial wait for it.
+// during a dial wait for it. A nil Conn answers ErrNoConn.
 func (c *Conn) Client(ctx context.Context) (*ssh.Client, <-chan struct{}, error) {
+	if c == nil {
+		return nil, nil, ErrNoConn
+	}
 	for {
 		c.mu.Lock()
 		switch {
@@ -110,6 +117,9 @@ func (c *Conn) dial(ctx context.Context) (*ssh.Client, error) {
 // Close drops the connection for good. A dial under way is dropped when it
 // ends.
 func (c *Conn) Close() error {
+	if c == nil {
+		return nil
+	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.closed = true
