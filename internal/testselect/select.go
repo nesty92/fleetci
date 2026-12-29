@@ -212,17 +212,29 @@ func changed(was, now map[string]string) []string {
 	return out
 }
 
-// imported says whether other files may import the test file p: an import
-// line in one of them has its name.
+// imported says whether other files may import the test file p: an import in
+// one of them has its name, on its own line or in the parentheses after.
 func (e *Evidence) imported(p string) bool {
 	name := strings.TrimSuffix(path.Base(p), path.Ext(p))
 	for f, src := range e.Code {
-		if f == p {
+		if f == p || !strings.Contains(src.Text, name) {
 			continue
 		}
+		more := false // the import goes on
 		for l := range strings.SplitSeq(src.Text, "\n") {
-			if strings.Contains(l, "import") && strings.Contains(l, name) {
+			at := strings.Index(l, "import")
+			if (more || at >= 0) && strings.Contains(l, name) {
 				return true
+			}
+			code, _, _ := strings.Cut(l, "#")
+			code = strings.TrimSpace(code)
+			switch {
+			case strings.HasSuffix(code, "\\"):
+				more = more || at >= 0
+			case at >= 0:
+				more = strings.LastIndexByte(code, '(') > strings.LastIndexByte(code, ')')
+			case strings.Contains(code, ")"):
+				more = false
 			}
 		}
 	}

@@ -75,22 +75,27 @@ def _dump(name, what):
     return file
 
 
+def _opened(p):
+    """The file an open names, or None. Nothing here may fail: it would in
+    the test's own open. A test may have removed the folder it is in."""
+    try:
+        p = os.fsdecode(p)
+        return p if os.path.isabs(p) else os.path.join(os.getcwd(), p)
+    except (TypeError, ValueError, OSError):  # an open descriptor's number
+        return None
+
+
 def _audit(event, args):
-    if current is None:
-        if event == "open" and isinstance(args[0], str):
-            loaded.add(os.path.join(os.getcwd(), args[0]))
-        return
-    s = seen[current]
     if event == "open":
-        p = args[0]
-        if isinstance(p, bytes):
-            p = os.fsdecode(p)
-        if isinstance(p, str):
-            s["files"].add(os.path.join(os.getcwd(), p))
+        p = _opened(args[0])
+        if p is not None:
+            (loaded if current is None else seen[current]["files"]).add(p)
+    elif current is None:
+        return
     elif event in ("subprocess.Popen", "os.fork", "os.forkpty", "os.posix_spawn", "os.exec", "os.system"):
-        s["why"] = "starts another process"
-    elif event == "socket.connect" and not s["why"]:
-        s["why"] = "uses the network"
+        seen[current]["why"] = "starts another process"
+    elif event == "socket.connect" and not seen[current]["why"]:
+        seen[current]["why"] = "uses the network"
 
 
 def _shared(f):
@@ -125,7 +130,8 @@ def _lru_cache(maxsize=128, typed=False):
 
 
 if MODE == "record":
-    # Before the project is imported: what importing it runs counts.
+    # Before the project is imported: what importing it runs and reads counts.
+    sys.addaudithook(_audit)
     _real_lru_cache = functools.lru_cache
     functools.lru_cache = _lru_cache
     try:
@@ -172,7 +178,6 @@ def pytest_configure(config):
             if cov is None:
                 _say("no record of the tests: coverage isn't installed")
                 return
-            sys.addaudithook(_audit)
             plugin = Record()
     except Exception as e:
         _say("every test runs: %s" % e)

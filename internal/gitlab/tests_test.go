@@ -189,24 +189,26 @@ func TestSkipTestsInRealJobs(t *testing.T) {
 			"git init -q .; mkdir -p lib",
 			"printf 'def one():\\n    return 1\\n\\ndef two():\\n    return " + two + "\\n' > lib/app.py",
 			"printf 'import app\\ndef test_one(): assert app.one() == 1\\ndef test_two(): assert app.two() == 2\\n' > test_app.py",
+			// The folder it is in is gone: recording must not break its open.
+			"printf 'import os\\ndef test_gone(tmp_path, monkeypatch):\\n    monkeypatch.chdir(tmp_path)\\n    os.rmdir(str(tmp_path))\\n    open(\"/etc/hostname\").close()\\n' > test_gone.py",
 			"git add .",
 			"python -m pytest -v",
 		}, spec.Variable{Key: "PYTHONPATH", Value: "lib"}) // which fleetci has to keep
 		return log, learned
 	}
 	log, _ := job(testjob.On, false, "2")
-	if !strings.Contains(log, "2 passed") {
+	if !strings.Contains(log, "3 passed") {
 		t.Fatalf("a change before main: %s", log)
 	}
-	if log, _ = job(testjob.On, true, "2"); !strings.Contains(log, "2 passed") {
+	if log, _ = job(testjob.On, true, "2"); !strings.Contains(log, "3 passed") {
 		t.Fatalf("main: %s", log)
 	}
 	log, l := job(testjob.On, false, "3")
-	if !strings.Contains(log, "1 failed, 1 deselected") || l.Choice.Tests != 2 || l.Choice.Skipped != 1 {
+	if !strings.Contains(log, "1 failed, 2 deselected") || l.Choice.Tests != 3 || l.Choice.Skipped != 2 {
 		t.Fatalf("a change: %+v %s", l.Choice, log)
 	}
 	log, l = job(testjob.Compare, false, "3")
-	if !strings.Contains(log, "1 failed, 1 passed") || l.Choice.Skipped != 1 || len(l.Choice.Wrong) != 0 {
+	if !strings.Contains(log, "1 failed, 2 passed") || l.Choice.Skipped != 2 || len(l.Choice.Wrong) != 0 {
 		t.Fatalf("a change, compared: %+v %s", l.Choice, log)
 	}
 	// The containers' root wrote there; on a VM, sudo removes it.

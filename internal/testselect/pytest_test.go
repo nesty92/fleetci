@@ -123,6 +123,23 @@ func TestSelectWhatOthersUse(t *testing.T) {
 	}
 }
 
+// Each way to write an import of a test file is seen; a mere mention isn't one.
+func TestImported(t *testing.T) {
+	for text, want := range map[string]bool{
+		"from tests.test_a import x\n":                                     true,
+		"from tests import (\n    test_b,  # (it)\n    test_a,\n)\n":       true,
+		"from tests import \\\n    test_b, \\\n    test_a\n":               true,
+		"m = importlib.import_module(\n    \"tests.test_a\")\n":            true,
+		"from tests import (test_b)\n\ndef test_a():\n    pass\n":          false,
+		"from tests import (\n    test_b,\n)\n\ndef test_a():\n    pass\n": false,
+	} {
+		e := &Evidence{Code: map[string]*Source{"tests/test_a.py": {Text: "import test_a"}, "other.py": {Text: text}}}
+		if got := e.imported("tests/test_a.py"); got != want {
+			t.Errorf("%q: %v, want %v", text, got, want)
+		}
+	}
+}
+
 func TestReported(t *testing.T) {
 	e := &Evidence{Tests: []string{"a/tests/test_x.py::TestC::test_y[p::q-1]", "a/tests/test_x.py::test_z", "test_z.py::test_z"}}
 	got := e.Reported([]string{"tests.test_x.TestC\ttest_y[p::q-1]", "a.tests.test_x\ttest_z", "other\ttest_z", ""})
