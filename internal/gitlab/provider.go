@@ -46,6 +46,8 @@ import (
 	"github.com/nesty92/fleetci/internal/proxy"
 	"github.com/nesty92/fleetci/internal/shell"
 	"github.com/nesty92/fleetci/internal/source"
+	"github.com/nesty92/fleetci/internal/testhistory"
+	"github.com/nesty92/fleetci/internal/testjob"
 	"github.com/nesty92/fleetci/internal/usage"
 )
 
@@ -151,6 +153,10 @@ type provider struct {
 	// with FLEETCI_SSH.
 	shell *shell.Config
 	log   hclog.Logger
+	// testsFile, set, keeps what the jobs' tests did.
+	testsFile testhistory.File
+	// skipTests says whether tests a change can't affect are skipped.
+	skipTests testjob.Mode
 	// attached is, on a fleet's worker, the cache disk the worker gave
 	// the VM before the job: the job only keeps its paths on it.
 	attached *attachedCache
@@ -269,6 +275,7 @@ type executor struct {
 	// build and logger are the job's, for its shell at its end.
 	build  *common.Build
 	logger buildlogger.Logger
+	began  time.Time
 }
 
 // Finish offers the job's VM for a shell, if the job failed and asked for
@@ -279,12 +286,13 @@ func (e *executor) Finish(err error) {
 	if err != nil {
 		e.dropCache()
 	}
+	e.keepTests(err == nil)
 	e.offerShell(err)
 	e.Executor.Finish(err)
 }
 
 func (e *executor) Prepare(options common.ExecutorPrepareOptions) (err error) {
-	e.build, e.logger = options.Build, options.BuildLogger
+	e.build, e.logger, e.began = options.Build, options.BuildLogger, time.Now()
 	options.Build.Log().Infoln("Preparing instance...")
 
 	acqRef, ok := options.Build.ExecutorData.(*acquisitionRef)
@@ -294,7 +302,7 @@ func (e *executor) Prepare(options common.ExecutorPrepareOptions) (err error) {
 
 	// If we already have an acquisition just retry preparing it
 	if acqRef.vm != nil {
-		return e.Executor.Prepare(withVolumes(options, acqRef.volumes))
+		return e.Executor.Prepare(withTests(withVolumes(options, acqRef.volumes), acqRef.tests))
 	}
 
 	// fleetci: the class's acquire_timeout bounds the wait.
@@ -319,8 +327,9 @@ func (e *executor) Prepare(options common.ExecutorPrepareOptions) (err error) {
 
 	acqRef.vm = &vm
 	acqRef.volumes = e.attachCache(options, vm)
+	acqRef.tests = e.giveTests(options, acqRef)
 
-	return e.Executor.Prepare(withVolumes(options, acqRef.volumes))
+	return e.Executor.Prepare(withTests(withVolumes(options, acqRef.volumes), acqRef.tests))
 }
 
 // attachCache gives the job's VM its cache disk, when the VM's class has
@@ -506,6 +515,8 @@ type acquisitionRef struct {
 	vm    *source.VM
 	// volumes keep the runner's cache directory on the cache disk.
 	volumes []string
+	// tests, set, is what the job got to skip tests by.
+	tests *testjob.Kit
 	// shell, set, is the failed job's shell: Release keeps the VM for it.
 	shell *heldShell
 

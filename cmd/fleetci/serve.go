@@ -18,6 +18,7 @@ import (
 	"github.com/nesty92/fleetci/internal/github"
 	"github.com/nesty92/fleetci/internal/gitlab"
 	"github.com/nesty92/fleetci/internal/source"
+	"github.com/nesty92/fleetci/internal/testhistory"
 	jobusage "github.com/nesty92/fleetci/internal/usage"
 )
 
@@ -90,9 +91,11 @@ func serve(args []string) error {
 	}
 	var sources []named
 	if c.GitHub != nil {
+		c.GitHub.TestsFile, c.GitHub.SkipTests = testhistory.File(c.TestsFile), c.SkipTests
 		sources = append(sources, named{"github", &github.Source{Metrics: forge}, c.GitHub})
 	}
 	if c.GitLab != nil {
+		c.GitLab.TestsFile, c.GitLab.SkipTests = testhistory.File(c.TestsFile), c.SkipTests
 		sources = append(sources, named{"gitlab", &gitlab.Source{}, c.GitLab})
 	}
 	for _, s := range sources {

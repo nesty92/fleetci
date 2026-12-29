@@ -471,6 +471,34 @@ boot and readiness times, the host's budget, GitHub's API.
 See [docs/job-usage.md](docs/job-usage.md) for the rules and how they were
 checked.
 
+### Test history, and skipping tests
+
+Set `tests_file` in fleetci.toml, and fleetci reads the test reports each job
+leaves in its checkout, whatever tool wrote them: JUnit XML, or `go test
+-json`. Commands stay as they are; have the tool write its report, as with
+pytest's `--junitxml=report.xml`. `fleetci tests` then lists the tests that
+fail now, those that passed and failed on the same code (flaky), and the
+slowest. Runs of forks' pull requests are left out unless `-forks` is given.
+
+With `skip_tests`, pytest skips the tests a change can't affect, again with
+the job's command as it is:
+
+```toml
+tests_file = "/var/lib/fleetci/tests.db"
+skip_tests = "compare" # every test runs; "on" skips
+```
+
+Jobs on the default branch run every test and record what each needs, which
+takes coverage.py in the job and 1.2 to 2.5 times as long. A job of the same
+name on another branch goes by that. Start with `compare`: `fleetci tests`
+then says how many tests would be skipped, and any that failed though they
+would have been. How much it saves depends on what changes: a change to
+dependencies, project files or code that runs on import needs every test.
+Tags and merge queues run every test, as does a job without evidence, one that
+measures its own coverage, and a GitHub job with a `container:`. See
+[docs/design/test-history.md](docs/design/test-history.md) for the rule and
+what was measured. Neither works on a fleet yet.
+
 ### Reusing VMs
 
 By default each VM runs one job and is removed. A class can reuse them, as

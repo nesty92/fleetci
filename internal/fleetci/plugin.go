@@ -26,6 +26,8 @@ import (
 	"github.com/nesty92/fleetci/internal/github"
 	"github.com/nesty92/fleetci/internal/gitlab"
 	"github.com/nesty92/fleetci/internal/source"
+	"github.com/nesty92/fleetci/internal/testhistory"
+	"github.com/nesty92/fleetci/internal/testjob"
 	"github.com/nesty92/fleetci/internal/usage"
 )
 
@@ -65,6 +67,14 @@ type Config struct {
 	// "fleetci usage"). Default: usage.db in state_dir; without state_dir,
 	// jobs are measured and logged, and kept only in memory.
 	UsageFile string `json:"usage_file" toml:"usage_file"`
+	// TestsFile, set, is the SQLite database that keeps what each job's
+	// tests did, from the reports its own tools write (see "fleetci tests").
+	// Default: none kept.
+	TestsFile string `json:"tests_file" toml:"tests_file"`
+	// SkipTests skips the tests a change can't affect, by what the default
+	// branch's jobs recorded: "on"; or "compare", which runs them all and
+	// says what skipping would have missed. Default "off". Needs TestsFile.
+	SkipTests testjob.Mode `json:"skip_tests" toml:"skip_tests"`
 	// MetricsListen is an address to serve Prometheus metrics on, plain
 	// HTTP at /metrics, e.g. "127.0.0.1:9483": what jobs used of their
 	// VMs, by class (see docs/job-usage.md). Default none.
@@ -159,6 +169,7 @@ func (g *InstanceGroup) Init(ctx context.Context, log hclog.Logger, settings pro
 		forge := forgemetrics.New("fleetci_")
 		reg.MustRegister(forge.Collectors()...)
 		gcfg := *g.GitHub
+		gcfg.TestsFile, gcfg.SkipTests = testhistory.File(g.TestsFile), g.SkipTests
 		gcfg.SetMetrics(forge)
 		gh, err = github.New(ctx, gcfg, source.NewCapacity(backend, g.Classes, g.DefaultClass), nil, log.Named("github"))
 		if err != nil {

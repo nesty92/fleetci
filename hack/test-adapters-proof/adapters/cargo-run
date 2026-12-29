@@ -1,0 +1,6 @@
+#!/bin/sh
+# $1 is one test program: target/debug/deps/<crate>-<hash>
+t=$(basename "$1"); t=${t%-*}
+set -- "$@" $(while read -r c n; do [ "$c" = "$t" ] && echo "--skip $n"; done < /ad/skiprust)
+[ -s /ad/skiprust ] && set -- "$@" --exact
+exec "$@"

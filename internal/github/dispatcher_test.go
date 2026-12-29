@@ -166,6 +166,17 @@ func (g *fakeGitHub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			status = "in_progress"
 		}
 		fmt.Fprintf(w, `{"id":1,"status":%q}`, status)
+	case r.Method == http.MethodGet && r.URL.Path == "/repos/o/r/actions/runners":
+		// Asked for a runner whose registration was cut off as fleetci stopped.
+		list := []map[string]any{}
+		g.mu.Lock()
+		for i, n := range g.names {
+			if id := int64(i + 1); n == r.URL.Query().Get("name") && !slices.Contains(g.removed, id) {
+				list = append(list, map[string]any{"id": id, "name": n})
+			}
+		}
+		g.mu.Unlock()
+		_ = json.NewEncoder(w).Encode(map[string]any{"runners": list})
 	case r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, "/repos/o/r/actions/runners/"):
 		fmt.Fprint(w, `{"id":1,"busy":true}`)
 	case r.Method == http.MethodDelete && strings.HasPrefix(r.URL.Path, "/repos/o/r/actions/runners/"):

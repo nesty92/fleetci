@@ -137,7 +137,7 @@ if ! ls /usr/lib*/libicuuc.so.* /usr/lib/*/libicuuc.so.* 2>/dev/null | grep -q .
   fi
 fi
 : > fleetci-job-started.sh
-if [ -d "$zd" ]; then
+%[12]sif [ -d "$zd" ]; then
   # A path that is only there in a job's container: a job on the VM itself
   # has the VM's zstd.
   echo 'if [ -n "${GITHUB_PATH:-}" ]; then echo /__e/fleetci-zstd/bin >> "$GITHUB_PATH"; fi' >> fleetci-job-started.sh
@@ -162,7 +162,7 @@ if [ "$hook" = cache ] && [ -n "$ac" ] && [ -n '%[8]s' ] && sudo -n true 2>/dev/
 %[10]s
 HOOK
 fi
-if [ -s fleetci-job-started.sh ]; then
+%[13]sif [ -s fleetci-job-started.sh ]; then
   export ACTIONS_RUNNER_HOOK_JOB_STARTED="$dir/fleetci-job-started.sh"
 fi
 exec ./run.sh --jitconfig "$jit"
@@ -234,6 +234,40 @@ if [ -e "$d/checkout" ] && [ -n "${GITHUB_WORKSPACE:-}" ] && mountpoint -q /cach
 fi
 `
 
+// testsAskHook asks fleetci for what lets the job's test tools skip tests
+// (package testjob), first thing, as the answer comes while the other hooks
+// run. A job with a container of its own asks for nothing: what its image
+// sets can't be seen from here, and PYTHONPATH would replace it. The runner's
+// log has the job as GitHub sent it. The same goes for a PYTHONPATH the job
+// has and the hook doesn't.
+const testsAskHook = `t=$HOME/.fleetci/tests-ask asked=
+log=$(ls -t "$(dirname "$0")"/_diag/Worker_*.log 2>/dev/null | head -n 1)
+if [ -n "${GITHUB_ENV:-}" ] && [ -n "$log" ] && grep -q 'Job message:' "$log" && ! grep -qi '"jobContainer"' "$log" &&
+  { [ -n "${PYTHONPATH:-}" ] || ! grep -q PYTHONPATH "$log"; }; then
+  printf '%s %s %s %s\n' "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" "${GITHUB_REF_TYPE:--}" "${GITHUB_REF_PROTECTED:--}" > "$t/job.new" && mv "$t/job.new" "$t/job" && asked=1
+fi
+`
+
+// testsTakeHook takes the answer, waiting ten seconds for fleetci to begin
+// and thirty more for it to end. An empty one is none.
+const testsTakeHook = `i=0
+while [ -n "$asked" ]; do
+  if [ -e "$t/done" ]; then
+    if [ -s "$t/done" ]; then
+      echo "PYTHONPATH=$(cat "$t/done")${PYTHONPATH:+:$PYTHONPATH}" >> "$GITHUB_ENV"
+      echo "fleetci: pytest is told which tests this change can't affect"
+    fi
+    break
+  fi
+  i=$((i+1))
+  if { [ $i -ge 100 ] && mkdir "$t/decided" 2>/dev/null; } || [ $i -ge 400 ]; then
+    echo "fleetci: every test runs, as fleetci did not answer"
+    break
+  fi
+  sleep 0.1
+done
+`
+
 // SSHStart runs the runner on the VM over SSH and logs its output. An
 // empty version is the newest in the image, or DefaultRunnerVersion.
 // The cache store says where actions/cache keeps its caches, besides the
@@ -244,22 +278,27 @@ fi
 // fleetci follows its output, and losing the connection, or fleetci
 // stopping, leaves it running. A VM handed over to the next fleetci is
 // followed by that one to the job's end.
-func SSHStart(version string, cs CacheStore, shell bool, log hclog.Logger) StartFunc {
+func SSHStart(version string, cs CacheStore, shell, tests bool, log hclog.Logger) StartFunc {
 	var node http.Handler
 	if cs.bucket != nil {
 		node = cs.bucket.Handler()
 	}
-	return startWith(vmScript(version, cs, shell), node, log)
+	return startWith(vmScript(version, cs, shell, tests), node, log)
 }
 
 // vmScript is runScript for the runner version and cache store given,
-// and with shell, shellHook.
-func vmScript(version string, cs CacheStore, shell bool) string {
+// with shell, shellHook, and with tests, the hooks for skipping tests.
+func vmScript(version string, cs CacheStore, shell, tests bool) string {
 	sh := ""
 	if shell {
 		sh = "cat >> fleetci-job-completed.sh <<'HOOK'\n" + shellHook + "HOOK\n"
 	}
-	return fmt.Sprintf(runScript, version, cs.URL, DefaultRunnerVersion, jobStartedHook, actionsCachePath, actionsCachePort, githubResultsURL, cs.actionsCacheArgs(), resultsHook, treesHook, sh)
+	ask, take := "", ""
+	if tests {
+		ask = "rm -rf \"$HOME/.fleetci/tests-ask\" && mkdir -p \"$HOME/.fleetci/tests-ask\"\ncat >> fleetci-job-started.sh <<'HOOK'\n" + testsAskHook + "HOOK\n"
+		take = "cat >> fleetci-job-started.sh <<'HOOK'\n" + testsTakeHook + "HOOK\n"
+	}
+	return fmt.Sprintf(runScript, version, cs.URL, DefaultRunnerVersion, jobStartedHook, actionsCachePath, actionsCachePort, githubResultsURL, cs.actionsCacheArgs(), resultsHook, treesHook, sh, ask, take)
 }
 
 // followTries is how many times in a row following the runner may fail

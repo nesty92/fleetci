@@ -36,6 +36,8 @@ import (
 	"github.com/nesty92/fleetci/internal/forgemetrics"
 	"github.com/nesty92/fleetci/internal/proxy"
 	"github.com/nesty92/fleetci/internal/source"
+	"github.com/nesty92/fleetci/internal/testhistory"
+	"github.com/nesty92/fleetci/internal/testjob"
 	"github.com/nesty92/fleetci/internal/usage"
 )
 
@@ -123,6 +125,12 @@ type Config struct {
 	// both lead for a while can't start two runners for one job: the one
 	// refused leaves the job for ClaimTimeout.
 	NameByJob bool `json:"-" toml:"-"`
+
+	// TestsFile, set by fleetci, keeps what the jobs' tests did.
+	TestsFile testhistory.File `json:"tests_file,omitempty" toml:"-"`
+	// SkipTests, set by fleetci, says whether tests a change can't affect
+	// are skipped.
+	SkipTests testjob.Mode `json:"skip_tests,omitempty" toml:"-"`
 
 	// HandOverIdle, set by fleetci's controller, hands a runner that has
 	// taken no job yet to its VM's keeper when the dispatcher stops, as one
@@ -348,7 +356,7 @@ func New(ctx context.Context, cfg Config, capacity source.Capacity, start StartF
 	}
 	cfg.CacheURL = cs.URL
 	if start == nil {
-		start = SSHStart(cfg.RunnerVersion, cs, cfg.Shell != nil, log)
+		start = SSHStart(cfg.RunnerVersion, cs, cfg.Shell != nil, cfg.TestsFile != "" && cfg.SkipTests.Active(), log)
 	}
 	d := &Dispatcher{
 		cfg:          cfg,
@@ -1059,12 +1067,17 @@ func (d *Dispatcher) serve(ctx context.Context, repo string, j job, class string
 	// runner, until the VM goes.
 	var ask atomic.Pointer[shellAsk]
 	defer func() { ask.Load().close() }()
+	var tests atomic.Pointer[givenTests]
+	began := time.Now()
 	err = d.start(rctx, vm, jit, func(job string) {
 		first := took.Load() == nil
 		took.Store(&job)
 		log.Info("runner took a job", "job", job)
 		if d.cfg.Shell != nil && first && conn != nil {
 			ask.Store(d.watchShell(rctx, ctx, vm, repo, j.ID, reg.name, log.With("job", job)))
+		}
+		if d.cfg.TestsFile != "" && d.cfg.SkipTests.Active() && first && conn != nil {
+			tests.Store(d.giveTests(rctx, conn, repo, j.ID, reg.name, log.With("job", job)))
 		}
 		if vm.Cache && first {
 			attaching.Add(1)
@@ -1080,6 +1093,9 @@ func (d *Dispatcher) serve(ctx context.Context, repo string, j job, class string
 			if c, _, cerr := conn.Client(ctx); cerr == nil {
 				rec.Collect(ctx, c, "github", repo+" "+*job, created.Class, created.ID)
 			}
+		}
+		if d.cfg.TestsFile != "" && conn != nil && ctx.Err() == nil {
+			d.keepTests(ctx, conn, repo, j, reg.name, tests.Load(), succeeded.Load(), time.Since(began), log)
 		}
 	}
 	// Whether the runner was stopped, read before the cancel below.

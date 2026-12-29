@@ -36,6 +36,8 @@ import (
 	"github.com/nesty92/fleetci/internal/fleet"
 	"github.com/nesty92/fleetci/internal/shell"
 	"github.com/nesty92/fleetci/internal/source"
+	"github.com/nesty92/fleetci/internal/testhistory"
+	"github.com/nesty92/fleetci/internal/testjob"
 	"github.com/prometheus/client_golang/prometheus"
 )
 
@@ -70,6 +72,12 @@ type Config struct {
 	// over SSH: its VM is kept for Shell's hold, for whoever ran the job,
 	// with the SSH keys on their GitLab account (see package shell).
 	Shell *shell.Config `json:"shell,omitempty" toml:"shell,omitempty"`
+
+	// TestsFile, set by fleetci, keeps what the jobs' tests did.
+	TestsFile testhistory.File `json:"tests_file,omitempty" toml:"-"`
+	// SkipTests, set by fleetci, says whether tests a change can't affect
+	// are skipped.
+	SkipTests testjob.Mode `json:"skip_tests,omitempty" toml:"-"`
 
 	// HeldDir, set by fleetci's controller, keeps a note of each job taken
 	// and not yet on a worker, for the next start to place after a restart.
@@ -260,6 +268,7 @@ func New(ctx context.Context, c Config, capacity source.Capacity, log hclog.Logg
 
 	p := newProvider(docker.NewProvider(), capacityVMs{capacity}, func(rc *common.RunnerConfig) string { return classOf[rc] }, names, defaultClass)
 	p.cacheDisk = c.CacheDisk
+	p.testsFile, p.skipTests = c.TestsFile, c.SkipTests
 	p.shell, p.log = c.Shell, log
 	providers := executors.NewProviderRegistry(map[string]common.ExecutorProvider{executorName: p})
 
