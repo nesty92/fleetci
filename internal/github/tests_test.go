@@ -120,6 +120,7 @@ func TestSkipTestsFromMainToAPullRequest(t *testing.T) {
 		{"main", message + `"PYTHONPATH"`, run("push", "main", "o/r"), []string{"PYTHONPATH=/own"}, true, "record", true},
 		{"a pull request", message, run("pull_request", "topic", "o/r"), nil, true, "select", true},
 		{"the merge queue", message, run("merge_group", "gh-readonly-queue/main/pr-1", "o/r"), nil, true, "", true},
+		{"fleetci's merge queue", message, run("push", "fleetci-queue/main/1-abc", "o/r"), nil, true, "", true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			d := testsGitHub(t, tc.run)

@@ -9,6 +9,7 @@ import (
 
 	"github.com/hashicorp/go-hclog"
 
+	"github.com/nesty92/fleetci/internal/mergequeue"
 	"github.com/nesty92/fleetci/internal/proxy"
 	"github.com/nesty92/fleetci/internal/testhistory"
 	"github.com/nesty92/fleetci/internal/testjob"
@@ -95,7 +96,9 @@ func (d *Dispatcher) testsJob(ctx context.Context, repo string, queued int64, ru
 	out.Ref = f.branch
 	// A fork deleted since has no name: that isn't the project's own.
 	out.Trusted = f.headRepo != "" && !isFork(f)
-	out.Whole = ref.tag || f.event == "merge_group" || f.event == "release"
+	// A merge queue's run is the last before the default branch: GitHub's own,
+	// or fleetci's.
+	out.Whole = ref.tag || f.event == "merge_group" || f.event == "release" || strings.HasPrefix(f.branch, mergequeue.Prefix)
 	out.Default = f.branch == f.defaultBranch && slices.Contains([]string{"push", "schedule", "workflow_dispatch"}, f.event)
 	return out, nil
 }

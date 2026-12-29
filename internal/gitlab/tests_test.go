@@ -214,3 +214,14 @@ func TestSkipTestsInRealJobs(t *testing.T) {
 	// The containers' root wrote there; on a VM, sudo removes it.
 	_ = exec.Command("docker", "run", "--rm", "-v", "/tmp:/t", image, "sh", "-c", fmt.Sprintf("rm -rf /t/fleetci-tests-%d*", lastID/100)).Run()
 }
+
+// What the merge queue merges on has run every test.
+func TestQueueRunsEveryTest(t *testing.T) {
+	b := &common.Build{}
+	for ref, want := range map[string]bool{"fleetci-queue/main/1-abc": true, "topic": false} {
+		b.GitInfo.Ref = ref
+		if j := testsJob(b); j.Whole != want {
+			t.Errorf("%s: whole is %v", ref, j.Whole)
+		}
+	}
+}
