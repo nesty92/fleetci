@@ -507,6 +507,7 @@ func (c *client) run(ctx context.Context, repo string, id int64) (workflowRun, e
 type repoInfo struct {
 	ID            int64  `json:"id"`
 	DefaultBranch string `json:"default_branch"`
+	Private       bool   `json:"private"`
 }
 
 func (c *client) repo(ctx context.Context, repo string) (repoInfo, error) {

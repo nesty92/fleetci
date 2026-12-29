@@ -278,27 +278,34 @@ done
 // fleetci follows its output, and losing the connection, or fleetci
 // stopping, leaves it running. A VM handed over to the next fleetci is
 // followed by that one to the job's end.
-func SSHStart(version string, cs CacheStore, shell, tests bool, log hclog.Logger) StartFunc {
+//
+// forks is [github]'s fork_jobs: whether the VM refuses a fork's job.
+func SSHStart(version string, cs CacheStore, shell, tests bool, forks string, log hclog.Logger) StartFunc {
 	var node http.Handler
 	if cs.bucket != nil {
 		node = cs.bucket.Handler()
 	}
-	return startWith(vmScript(version, cs, shell, tests), node, log)
+	return startWith(vmScript(version, cs, shell, tests, forks), node, log)
 }
 
 // vmScript is runScript for the runner version and cache store given,
-// with shell, shellHook, and with tests, the hooks for skipping tests.
-func vmScript(version string, cs CacheStore, shell, tests bool) string {
+// with shell, shellHook, and with tests, the hooks for skipping tests. The
+// hook that refuses forks' jobs comes before any other.
+func vmScript(version string, cs CacheStore, shell, tests bool, forks string) string {
 	sh := ""
 	if shell {
 		sh = "cat >> fleetci-job-completed.sh <<'HOOK'\n" + shellHook + "HOOK\n"
+	}
+	first := "cat >> fleetci-job-started.sh <<'HOOK'\n" + forksHook(forks) + "HOOK\n"
+	if forks == ForksAllow {
+		first = ""
 	}
 	ask, take := "", ""
 	if tests {
 		ask = "rm -rf \"$HOME/.fleetci/tests-ask\" && mkdir -p \"$HOME/.fleetci/tests-ask\"\ncat >> fleetci-job-started.sh <<'HOOK'\n" + testsAskHook + "HOOK\n"
 		take = "cat >> fleetci-job-started.sh <<'HOOK'\n" + testsTakeHook + "HOOK\n"
 	}
-	return fmt.Sprintf(runScript, version, cs.URL, DefaultRunnerVersion, jobStartedHook, actionsCachePath, actionsCachePort, githubResultsURL, cs.actionsCacheArgs(), resultsHook, treesHook, sh, ask, take)
+	return fmt.Sprintf(runScript, version, cs.URL, DefaultRunnerVersion, jobStartedHook, actionsCachePath, actionsCachePort, githubResultsURL, cs.actionsCacheArgs(), resultsHook, treesHook, sh, first+ask, take)
 }
 
 // followTries is how many times in a row following the runner may fail

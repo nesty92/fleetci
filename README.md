@@ -92,6 +92,29 @@ queued and is logged. The VM image should carry actions/runner in
 [github image](images#github) do); otherwise it is downloaded for each job.
 Without `runner_version`, fleetci runs the newest runner the image has.
 
+### Public repositories
+
+Anyone can open a pull request on a public repo, and its jobs run whatever
+workflow the author wrote. fleetci doesn't run the jobs of pull requests from
+forks there. It starts no VM for one, so the job stays queued; and as GitHub may
+give a runner another queued job with the same labels, the VM refuses a fork's
+before its first step or container, and the pull request says why. Branches of
+the repo itself run as always.
+
+Have forks use GitHub's runners, which are free for public repos:
+
+```yaml
+runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'ubuntu-latest' || 'fleetci' }}
+```
+
+In a private repo forks' jobs do run. `fork_jobs` in `[github]` changes that:
+`"refuse"` refuses them in every repo, and `"allow"` runs them in public ones
+too. It covers `pull_request_target` as well. Workflows that GitHub runs from
+your default branch, such as those on `issue_comment` or `workflow_run`, aren't
+refused: they are your code, so don't have them check out a fork's. Also set
+*Require approval for all external contributors* in the repo's Actions
+settings, so that a stranger's refused jobs can't take VMs from yours either.
+
 ### A whole organization
 
 `orgs = ["acme"]` serves every repo of an organization, new ones included,
