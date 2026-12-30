@@ -117,6 +117,10 @@ func (f *forge) route(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		writeJSON(w, map[string]any{"workflow_runs": runs})
+	case r.Method == http.MethodGet && path == "/repos/o/r":
+		writeJSON(w, map[string]any{"id": 9, "default_branch": "main"})
+	case r.Method == http.MethodGet && strings.HasPrefix(path, "/repos/o/r/actions/runs/") && !strings.HasSuffix(path, "/jobs"):
+		writeJSON(w, map[string]any{"event": "push", "head_branch": "main", "head_repository": repoNamed("o/r")})
 	case r.Method == http.MethodGet && strings.HasPrefix(path, "/repos/o/r/actions/runs/") && strings.HasSuffix(path, "/jobs"):
 		run, _ := strconv.ParseInt(strings.TrimSuffix(strings.TrimPrefix(path, "/repos/o/r/actions/runs/"), "/jobs"), 10, 64)
 		var jobs []job

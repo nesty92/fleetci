@@ -196,6 +196,8 @@ type GitHubRun struct {
 	CacheBucket      *cachebucket.Config `json:"cache_bucket,omitempty"`
 	CacheTokenIssuer string              `json:"cache_token_issuer,omitempty"`
 	IdleTimeout      time.Duration       `json:"idle_timeout"`
+	// ForkJobs is the [github] table's.
+	ForkJobs string `json:"fork_jobs,omitempty"`
 	// Cache: the VM's class has a cache disk, and each job waits at its
 	// start for the leader to say which (Assignment.Cache).
 	Cache bool `json:"cache,omitempty"`

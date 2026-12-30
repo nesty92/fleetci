@@ -91,6 +91,10 @@ type Config struct {
 	// on the org's repos, and RunnerGroupID does not apply: groups are an
 	// org's.
 	RunnerScope string `json:"runner_scope" toml:"runner_scope"`
+	// ForkJobs says whether jobs of pull requests from forks run: anyone may
+	// open one on a public repo, with a workflow of their own. "refuse",
+	// "allow", or by default refused on public repos only.
+	ForkJobs string `json:"fork_jobs" toml:"fork_jobs"`
 	// APIURL is GitHub's REST API. Default https://api.github.com.
 	APIURL string `json:"api_url" toml:"api_url"`
 	// CacheURL sends actions/cache, the setup-* caches and buildx's
@@ -338,6 +342,11 @@ func New(ctx context.Context, cfg Config, capacity source.Capacity, start StartF
 	if err := cfg.CacheDisk.Validate(); err != nil {
 		return nil, fmt.Errorf("github: cache_disk %w", err)
 	}
+	switch cfg.ForkJobs {
+	case "", ForksRefuse, ForksAllow:
+	default:
+		return nil, fmt.Errorf(`github fork_jobs %q: want "refuse" or "allow", or none to refuse them on public repos`, cfg.ForkJobs)
+	}
 	switch cfg.RunnerScope {
 	case "", "org":
 	case "repo":
@@ -356,7 +365,7 @@ func New(ctx context.Context, cfg Config, capacity source.Capacity, start StartF
 	}
 	cfg.CacheURL = cs.URL
 	if start == nil {
-		start = SSHStart(cfg.RunnerVersion, cs, cfg.Shell != nil, cfg.TestsFile != "" && cfg.SkipTests.Active(), log)
+		start = SSHStart(cfg.RunnerVersion, cs, cfg.Shell != nil, cfg.TestsFile != "" && cfg.SkipTests.Active(), cfg.ForkJobs, log)
 	}
 	d := &Dispatcher{
 		cfg:          cfg,
@@ -921,6 +930,11 @@ func (d *Dispatcher) serve(ctx context.Context, repo string, j job, class string
 	// The job this runner is started for; GitHub may give it another with
 	// the same labels, logged as job once the runner says which.
 	log := d.log.With("repo", repo, "queued_job", j.Name, "queued_job_id", strconv.FormatInt(j.ID, 10), "class", class)
+	if d.refusesFork(ctx, repo, j) {
+		log.Warn("job left queued: it is a fork's (github fork_jobs)")
+		d.leave(j.ID)
+		return
+	}
 	start := time.Now()
 	labels := runnerLabels(j.Labels)
 	scope := d.scope(repo)
