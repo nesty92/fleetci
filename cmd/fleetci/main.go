@@ -4,6 +4,7 @@
 //	fleetci check           proves every class, the GitHub access and config.toml work
 //	fleetci watchdog        restarts gitlab-runner when its fleetci plugin is gone
 //	fleetci serve           runs GitHub Actions jobs on the classes, without gitlab-runner
+//	fleetci times           says where a project's CI time goes
 //	fleetci merge-queue     merges pull and merge requests in turn, each tested first
 //	fleetci ssh             into a failed job's VM, at the address its log gave
 //	fleetci init, controller, token, join, worker, fleet: a fleet of machines
@@ -74,6 +75,8 @@ func main() {
 		err = testsCmd(os.Args[2:], os.Stdout)
 	case "usage":
 		err = usageCmd(os.Args[2:], os.Stdout)
+	case "times":
+		err = timesCmd(os.Args[2:], os.Stdout)
 	case "merge-queue":
 		err = mergeQueueCmd(os.Args[2:], os.Stdout)
 	case "ssh":
@@ -103,6 +106,7 @@ func usage(w io.Writer) {
   fleetci serve [flags]           run GitHub Actions jobs on the classes, without gitlab-runner
   fleetci tests [flags]           the tests that are flaky, failing or slow, from the jobs' own reports
   fleetci usage [flags]           what each job used of its VM: classes too small, too big, or outgrown
+  fleetci times <forge> <project> where a project's CI time goes, on any runners
   fleetci merge-queue [status]    merge pull and merge requests one after another, each tested first
   fleetci ssh <address>           into a failed job's VM, at the address its log gave
   fleetci version

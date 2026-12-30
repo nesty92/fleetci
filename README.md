@@ -522,6 +522,20 @@ measures its own coverage, and a GitHub job with a `container:`. See
 [docs/design/test-history.md](docs/design/test-history.md) for the rule and
 what was measured. Neither works on a fleet yet.
 
+### Where CI time goes
+
+`fleetci times github acme/shop`, or `gitlab`, reads a project's last runs from
+its forge and says what they spent their time on: how long each workflow takes
+and which job ends last, how long jobs wait for a machine and how much of them
+is setup, and the steps that cost the most. It changes nothing, needs no
+fleetci.toml, and the jobs may have run on any runners. A private project needs
+`-token-file`.
+
+It counts jobs that succeeded. A step with a name of its own counts as work
+even if it installs things, so setup is that much or more. On GitLab, steps are
+the sections of the runner's log, read for the last 10 runs of each job; other
+people's logs may need a token even when the project is public.
+
 ### Merge queue
 
 `fleetci merge-queue` merges pull and merge requests one after another, each
