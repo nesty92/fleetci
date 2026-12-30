@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.11.0](https://github.com/nesty92/fleetci/compare/v0.10.1...v0.11.0) (2026-12-30)
+
+
+### Features
+
+* a merge queue for GitHub and GitLab ([#60](https://github.com/nesty92/fleetci/issues/60)) ([ea8a0bd](https://github.com/nesty92/fleetci/commit/ea8a0bdd4c725b9609e893171a9d24d35b872b9f))
+* refuse jobs of pull requests from forks on public repos ([#61](https://github.com/nesty92/fleetci/issues/61)) ([776e691](https://github.com/nesty92/fleetci/commit/776e6917f0fa87259112ba8c67f30e08c4100d6d))
+* test history, and pytest skips the tests a change can't affect ([#59](https://github.com/nesty92/fleetci/issues/59)) ([18375f1](https://github.com/nesty92/fleetci/commit/18375f1bb3208c269d69b7af28d6e7946648ac03))
+
+
+### Bug Fixes
+
+* a GitHub job on a fleet no longer crashes the controller ([#58](https://github.com/nesty92/fleetci/issues/58)) ([86376f7](https://github.com/nesty92/fleetci/commit/86376f785e86f763034a3c50de07212aaa0471bc))
+* shutting down while a VM boots removes the VMs ([#56](https://github.com/nesty92/fleetci/issues/56)) ([8b781d5](https://github.com/nesty92/fleetci/commit/8b781d573f846f33f7c179ad388c57ca16b00516))
+
 ## [0.10.1](https://github.com/nesty92/fleetci/compare/v0.10.0...v0.10.1) (2026-12-17)
 
 
