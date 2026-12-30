@@ -9,6 +9,7 @@ import (
 
 	"gitlab.com/gitlab-org/gitlab-runner/common"
 
+	"github.com/nesty92/fleetci/internal/mergequeue"
 	"github.com/nesty92/fleetci/internal/testhistory"
 	"github.com/nesty92/fleetci/internal/testjob"
 )
@@ -119,7 +120,7 @@ func testsJob(b *common.Build) testjob.Job {
 			Trusted: !j.Review || from != "" && from == project,
 			Ended:   time.Now()},
 		Default: j.Default && !j.Review && !j.Tag,
-		Whole:   j.Tag || gitlabSet(b, "CI_MERGE_REQUEST_EVENT_TYPE") == "merge_train",
+		Whole:   j.Tag || gitlabSet(b, "CI_MERGE_REQUEST_EVENT_TYPE") == "merge_train" || strings.HasPrefix(b.GitInfo.Ref, mergequeue.Prefix),
 	}
 }
 

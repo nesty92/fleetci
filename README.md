@@ -522,6 +522,49 @@ measures its own coverage, and a GitHub job with a `container:`. See
 [docs/design/test-history.md](docs/design/test-history.md) for the rule and
 what was measured. Neither works on a fleet yet.
 
+### Merge queue
+
+`fleetci merge-queue` merges pull and merge requests one after another, each
+only once CI has passed on it together with everything merged before it. Several
+are tested at the same time, each on top of those ahead. It needs no paid plan,
+and CI may run on any runners, not only fleetci's. To queue one, someone who may
+merge it sets the label `merge-queue`; taking it off, or pushing to it, takes it
+out.
+
+```toml
+# /etc/fleetci/merge-queue.toml
+[[queue]]
+forge = "github" # or "gitlab"
+project = "acme/shop"
+token_file = "/etc/fleetci/merge-queue.token" # or app_id and app_private_key_file
+runs = 4 # CI runs at the same time, at most
+```
+
+Have the project's CI run on the queue's branches, with the same jobs a pull
+request gets:
+
+```yaml
+on: # GitHub
+  push:
+    branches: ["fleetci-queue/**"]
+```
+
+```yaml
+rules: # GitLab
+  - if: $CI_COMMIT_BRANCH =~ /^fleetci-queue\//
+```
+
+The token is the queue's alone, and must be able to push to the branch: on
+GitHub, write access to contents, workflows, pull requests, issues and actions,
+and read access to checks and commit statuses; on GitLab, the scopes `api` and
+`write_repository`. Let nobody else push to the branch: what they push hasn't
+been tested by the queue. Requests from forks are refused. It merges with a
+merge commit; squashing isn't built.
+
+It is a process of its own: run it wherever git 2.38 or later is, with
+`merge-queue status` to see who waits and what the queue has cost so far. See
+[docs/design/merge-queue.md](docs/design/merge-queue.md).
+
 ### Reusing VMs
 
 By default each VM runs one job and is removed. A class can reuse them, as
