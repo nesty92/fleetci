@@ -1013,7 +1013,7 @@ func (w *Worker) runGitHub(ctx context.Context, cancel context.CancelFunc, t *ta
 	// No shell on a node yet: the leader, which may let someone in, has
 	// no connection to its VMs.
 	// Nor are tests skipped: the history they are skipped by is the leader's.
-	start := github.SSHStart(req.RunnerVersion, cs, false, false, log)
+	start := github.SSHStart(req.RunnerVersion, cs, false, false, req.ForkJobs, log)
 	var hook sync.WaitGroup
 	defer hook.Wait()
 	if req.Cache {

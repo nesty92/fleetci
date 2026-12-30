@@ -64,6 +64,7 @@ token_file = "/etc/fleetci/github.token"
 | `webhook.tls_cert_file`, `webhook.tls_key_file` | | serve the webhook over HTTPS |
 | `label_prefix` | `fleetci` | `runs-on: fleetci` is the default class, `fleetci-<class>` a class |
 | `poll_interval` | `10s`, `5m` with a webhook | how often queued jobs are listed |
+| `fork_jobs` | refused in public repos | whether jobs of pull requests from forks run: `"refuse"` or `"allow"`; see [Public repositories](../../README.md#public-repositories) |
 | `idle_timeout` | `10m` | how long a runner may wait for a job (say its job was cancelled while the VM booted) before its VM is given back |
 | `runner_version` | the image's newest, else `2.338.2` | the actions/runner release to run; images with it in `~/actions-runner-<version>` skip the download |
 | `runner_group_id` | `1` | the runner group to register in; for `orgs`, the group must allow the repos |
